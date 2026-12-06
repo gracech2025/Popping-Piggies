@@ -35,20 +35,9 @@ static esp_err_t write_pair(expander_t *e, uint8_t reg_a, uint16_t value)
     return i2c_master_transmit(e->dev, buf, sizeof(buf), I2C_TIMEOUT_MS);
 }
 
-static void init_one(int id, int port, int scl, int sda, uint8_t addr, uint16_t input_mask)
+static void init_one(i2c_master_bus_handle_t bus, int id, uint8_t addr, uint16_t input_mask)
 {
     expander_t *e = &expanders[id];
-
-    i2c_master_bus_config_t bus_cfg = {
-        .clk_source = I2C_CLK_SRC_DEFAULT,
-        .i2c_port = port,
-        .scl_io_num = scl,
-        .sda_io_num = sda,
-        .glitch_ignore_cnt = 7,
-        .flags.enable_internal_pullup = true,
-    };
-    i2c_master_bus_handle_t bus;
-    ESP_ERROR_CHECK(i2c_new_master_bus(&bus_cfg, &bus));
 
     // Is the chip actually there?
     if (i2c_master_probe(bus, addr, I2C_TIMEOUT_MS) != ESP_OK) {
@@ -78,8 +67,20 @@ static void init_one(int id, int port, int scl, int sda, uint8_t addr, uint16_t 
 
 void expanders_init(void)
 {
-    init_one(EXP1, EXP1_I2C_PORT, EXP1_SCL_GPIO, EXP1_SDA_GPIO, EXP1_ADDR, EXP1_INPUT_MASK);
-    init_one(EXP2, EXP2_I2C_PORT, EXP2_SCL_GPIO, EXP2_SDA_GPIO, EXP2_ADDR, EXP2_INPUT_MASK);
+    // One I2C bus, shared by both expanders (see pins.h).
+    i2c_master_bus_config_t bus_cfg = {
+        .clk_source = I2C_CLK_SRC_DEFAULT,
+        .i2c_port = I2C_PORT,
+        .scl_io_num = I2C_SCL_GPIO,
+        .sda_io_num = I2C_SDA_GPIO,
+        .glitch_ignore_cnt = 7,
+        .flags.enable_internal_pullup = true,
+    };
+    i2c_master_bus_handle_t bus;
+    ESP_ERROR_CHECK(i2c_new_master_bus(&bus_cfg, &bus));
+
+    init_one(bus, EXP1, EXP1_ADDR, EXP1_INPUT_MASK);
+    init_one(bus, EXP2, EXP2_ADDR, EXP2_INPUT_MASK);
 }
 
 void expander_write_pin(int expander, int pin, bool high)

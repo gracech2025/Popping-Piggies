@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// Set up both I2C buses and both expanders. If an expander isn't connected,
+// Set up the I2C bus and both expanders. If an expander isn't connected,
 // it logs a warning and keeps going, so the game can still be tested from the
 // laptop with no hardware attached.
 void expanders_init(void);

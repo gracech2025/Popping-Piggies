@@ -2,11 +2,8 @@
 // =============================================================================
 //  pins.h — EVERY pin number in the project lives in this one file.
 //
-//  !! PLACEHOLDERS !!
-//  The schematic's ESP32 symbol does not match the real DevKitC board (see the
-//  note on the schematic), so the ESP32 GPIO numbers below are best guesses.
-//  The hardware lead will assign the real numbers — when they arrive, only
-//  this file needs to change.
+//  The ESP32 pins below come from the team's hand-labelled ESP32-S3-DevKitC-1
+//  pinout diagram. They have not been checked on the real board yet.
 // =============================================================================
 
 #include <stdint.h>
@@ -15,26 +12,35 @@
 //  ESP32 GPIO pins
 // -----------------------------------------------------------------------------
 
-// Pin expander 1 (MCP23017, I2C address 0x20) — on its own I2C bus
-#define EXP1_I2C_PORT   0
-#define EXP1_SCL_GPIO   1
-#define EXP1_SDA_GPIO   2
-#define EXP1_ADDR       0x20
-
-// Pin expander 2 (MCP23017, I2C address 0x21, because its A0 pin is tied high)
-// NOTE: GPIO19/20 are also the ESP32-S3's native USB pins. Use the board's
-// "UART" USB port (not the "USB" one) for the laptop while these are used here.
-#define EXP2_I2C_PORT   1
-#define EXP2_SCL_GPIO   20
-#define EXP2_SDA_GPIO   19
-#define EXP2_ADDR       0x21
+// Both pin expanders (MCP23017) share ONE I2C bus. They have different
+// addresses, so the ESP32 can talk to each chip separately over the same 2 wires.
+#define I2C_PORT        0
+#define I2C_SCL_GPIO    13
+#define I2C_SDA_GPIO    14
+#define EXP1_ADDR       0x20   // pin expander 1 (A0-A2 tied to GND)
+#define EXP2_ADDR       0x21   // pin expander 2 (A0 tied high)
 
 // Speaker: ESP32 -> PCM5102A DAC (I2S) -> TPA3110 amplifier -> speakers
-#define AUDIO_BCK_GPIO  38   // bit clock          (DAC pin "BCK")
-#define AUDIO_LCK_GPIO  48   // left/right clock   (DAC pin "LCK", a.k.a. WS)
+// TO CHECK: if the board's module is a WROOM-2 (N16R8V), GPIO 47/48 may run at
+// 1.8 V, which the DAC may not read. GPIO 48 also drives the board's RGB LED,
+// so that LED may flicker while sound plays (harmless).
+#define AUDIO_BCK_GPIO  48   // bit clock          (DAC pin "BCK")
 #define AUDIO_DIN_GPIO  47   // audio data         (DAC pin "DIN")
+#define AUDIO_LCK_GPIO  21   // left/right clock   (DAC pin "LCK", a.k.a. WS)
 
-// HUB75 LED display pins: added when the LED display branch is merged.
+// HUB75 LED display: 13 pins, through 74AHCT245 level shifters.
+// Not used by the code yet (the LED display branch isn't merged).
+//   "Hub75 Right" group (8 pins): GPIO 4, 5, 6, 7, 15, 16, 17, 18
+//   "Hub75 Left" group (5 pins):  GPIO 8, 9, 10, 11, 12
+// Labelled on the diagram so far:
+#define HUB75_OE_GPIO   4
+#define HUB75_R1_GPIO   18
+#define HUB75_LAT_GPIO  8
+#define HUB75_D_GPIO    9
+#define HUB75_G1_GPIO   12
+// Still to assign (on the schematic these groups carry these signals):
+//   Right: B1, R2, B2, A, C, CLK -> GPIO 5, 6, 7, 15, 16, 17 (order unknown)
+//   Left:  B, G2                 -> GPIO 10, 11 (order unknown)
 
 // -----------------------------------------------------------------------------
 //  Pin expander pins

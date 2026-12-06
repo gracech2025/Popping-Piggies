@@ -125,6 +125,20 @@ static bool wait_or_stop(int ms)
     }
 }
 
+// Print one line per beam in `beams`, e.g. "Beam BB_RX3 broken".
+// Beams are numbered in pin order: the first pin in BEAM_PIN_MASK is BB_RX1.
+static void log_beams(uint16_t beams, const char *what)
+{
+    int beam_number = 0;
+    for (int pin = 0; pin < 16; pin++) {
+        if (!(BEAM_PIN_MASK & (1u << pin))) continue;   // not a beam pin
+        beam_number++;
+        if (beams & (1u << pin)) {
+            ESP_LOGI(TAG, "Beam BB_RX%d %s", beam_number, what);
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 //  One door: open it, wait for a ball (or time out), close it.
 // ---------------------------------------------------------------------------
@@ -133,6 +147,9 @@ static door_result_t play_one_door(int door, int64_t *reaction_ms)
 {
     // A beam that's already blocked (e.g. a stuck ball) doesn't count until it clears.
     uint16_t already_blocked = beams_read();
+    if (already_blocked) {
+        log_beams(already_blocked, "already blocked (stuck ball?), ignored until it clears");
+    }
 
     int64_t start = now_ms();      // scoring time starts at the open signal
     motor_open(door);
@@ -155,12 +172,18 @@ static door_result_t play_one_door(int door, int64_t *reaction_ms)
         game_cmd_t cmd;
         if (xQueueReceive(cmd_queue, &cmd, pdMS_TO_TICKS(BEAM_POLL_MS)) == pdTRUE) {
             if (cmd.type == CMD_STOP) { result = DOOR_STOPPED; break; }
-            if (cmd.type == CMD_HIT)  { result = DOOR_HIT;     break; }
+            if (cmd.type == CMD_HIT) {
+                ESP_LOGI(TAG, "HIT typed on the laptop (test, not a real beam)");
+                result = DOOR_HIT;
+                break;
+            }
             ESP_LOGW(TAG, "Game in progress: only STOP or HIT work right now");
         }
 
         uint16_t broken = beams_read();
-        if (broken & ~already_blocked) {   // a beam that was clear just broke
+        uint16_t newly_broken = broken & ~already_blocked;   // was clear, now broken
+        if (newly_broken) {
+            log_beams(newly_broken, "broken");
             result = DOOR_HIT;
             break;
         }
@@ -244,7 +267,7 @@ static void run_game(const char *school)
     display_show_end(school, score, hits, top_score, new_record);
 }
 
-// TEST: open one door, show the beams for 2 s, close it.
+// TEST: open one door, watch the beams for 2 s, close it.
 static void test_door(int door)
 {
     ESP_LOGI(TAG, "Testing door %d (%s)", door + 1, motor_name(door));
@@ -252,9 +275,25 @@ static void test_door(int door)
     vTaskDelay(pdMS_TO_TICKS(MOTOR_MOVE_MS));
     motor_stop(door);
 
-    for (int i = 0; i < 4; i++) {
-        ESP_LOGI(TAG, "Broken beams (bit 0 = BB_RX1): 0x%02X", (unsigned)beams_read());
-        vTaskDelay(pdMS_TO_TICKS(500));
+    // Print every beam that breaks during the 2 s (block one by hand to test it).
+    ESP_LOGI(TAG, "Watching the beams for 2 s...");
+    uint16_t blocked = beams_read();
+    if (blocked) {
+        log_beams(blocked, "already blocked");
+    }
+    bool any = (blocked != 0);
+    for (int i = 0; i < 2000 / BEAM_POLL_MS; i++) {
+        uint16_t now = beams_read();
+        uint16_t newly_broken = now & ~blocked;
+        if (newly_broken) {
+            log_beams(newly_broken, "broken");
+            any = true;
+        }
+        blocked = now;   // a beam that clears and breaks again prints again
+        vTaskDelay(pdMS_TO_TICKS(BEAM_POLL_MS));
+    }
+    if (!any) {
+        ESP_LOGI(TAG, "No beams broken");
     }
 
     motor_close(door);

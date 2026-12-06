@@ -9,6 +9,7 @@
 #include "audio.h"
 #include "display.h"
 
+#include <stdio.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -228,6 +229,7 @@ static void run_game(const char *school)
 
     for (int turn = 0; turn < DOORS_PER_GAME; turn++) {
         int door = order[turn];
+        printf("\n");   // blank line between turns, so the log is easier to read
         ESP_LOGI(TAG, "Turn %d/%d: opening door %d (%s)",
                  turn + 1, DOORS_PER_GAME, door + 1, motor_name(door));
 
@@ -264,6 +266,7 @@ static void run_game(const char *school)
         audio_play(SOUND_GAME_OVER);
     }
     // The end screen stays up until the next START.
+    printf("\n");
     display_show_end(school, score, hits, top_score, new_record);
 }
 
